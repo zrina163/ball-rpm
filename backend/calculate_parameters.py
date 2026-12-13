@@ -1,10 +1,11 @@
 import math
 import json
 from textwrap import indent
+from pathlib import Path
 
 """ Ucitavanje parametara potrebnih za racunanje """
 
-PARAMS_FILE = "params"
+PARAMS_FILE = Path(__file__).resolve().parent / "params"
 REQUIRED_PARAMS = ["g", "r_kut", "n_max", "s_sum", "g_cilj_min", "g_cilj_max", "r_kugla", "r_kotac", "alpha_kotac"]
 
 def load_params(path : str = PARAMS_FILE):
