@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# C / CMake
+build/
+cmake-build-*/
+*.o
+*.exe
+Naredbe_motora
+CMakeCache.txt
+CMakeFiles/
+
+# Frontend
+node_modules/
+dist/
+
+# IDE
+.idea/
+.vscode/
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
