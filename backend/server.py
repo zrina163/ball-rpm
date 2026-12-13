@@ -11,7 +11,7 @@ from calculate_parameters import (
     create_params_message
 )
 
-HOST = "0.0.0.0"
+HOST = "127.0.0.1"
 PORT = 5000
 DEFAULT_P0 = [0.0, 0.0, -1.0]
 
