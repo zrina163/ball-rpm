@@ -26,7 +26,7 @@ typedef struct {
 
 typedef struct {
     float g_cilj, n_c, omega_c, centrifugal_g, t_estimate_s;
-    float r_ball, r_wheel, alpha_wheel;
+    float r_ball, r_wheel, alpha_wheel, w_acc_max;
 } params_t;
 
 // Prima jednu poruku do znaka novog retka.
@@ -224,6 +224,13 @@ int request_params(const float g_cilj, params_t *out) {
             break;
         }
         out->alpha_wheel = (float)alpha_wheel->valuedouble;
+
+        const cJSON *w_acc_max = cJSON_GetObjectItemCaseSensitive(root, "w_acc_max");
+        if (!cJSON_IsNumber(w_acc_max)) {
+            fprintf(stderr, "[!] Najvecs kutns akceleracija w_acc_max [rad/s^2] bi trebala biti broj\n");
+            break;
+        }
+        out->w_acc_max = (float)w_acc_max->valuedouble;
 
         ret = 0;
     } while (0);

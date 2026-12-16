@@ -12,6 +12,7 @@
 
 #define DT 0.02f
 #define NUM_WHEELS 3
+#define KP 0.5f
 
 
 typedef struct {
@@ -93,6 +94,12 @@ static vec3_t feedforward_omega(const vec3_t u, const float omega_c) {
     };
 }
 
+// Racuna povratni clan.
+static vec3_t feedback_omega(const vec3_t g_ref, const vec3_t g_est, const float kp) {
+    const vec3_t c = vector_product(g_ref, g_est);
+    return (vec3_t){.x = kp * c.x, .y = kp * c.y, .z = kp * c.z};
+}
+
 // Pretvara kutnu brzinu kugle u brzine triju pogonskih kotaca.
 void wheel_speeds(const vec3_t w_L, const params_t *params, float omega[NUM_WHEELS]) {
     for (int i = 0; i < NUM_WHEELS; i++) {
@@ -143,6 +150,16 @@ void quat_update(quat_t *q, const vec3_t w_L, const float dt) {
     quat_normalize(q);
 }
 
+// Regulacija promjene kutne brzine, ne smije biti prevelika po parametru w_acc_max.
+vec3_t limit_omega_change(const vec3_t w_prev, const vec3_t w_des, const float acc_max, const float dt) {
+    const vec3_t d = {w_des.x - w_prev.x, w_des.y - w_prev.y, w_des.z - w_prev.z};
+    const float len = modulo(d);
+    const float max_step = acc_max * dt;
+    if (len <= max_step) return w_des;
+    const float k = max_step / len;
+    return (vec3_t){.x = w_prev.x + d.x * k, .y = w_prev.y + d.y * k, .z = w_prev.z + d.z * k};
+}
+
 // Iz orijentacije racuna smjer gravitacije u koordinatama kugle.
 vec3_t gravity_in_B(const quat_t q) {
     return (vec3_t) {
@@ -185,10 +202,11 @@ static vec3_t slerp(const vec3_t point_a, const vec3_t point_b, const float thet
 }
 
 // Racuna brzine kotaca i pomice orijentaciju za jedan korak.
-void motor_step(quat_t *q, const vec3_t w_B, const params_t *params, float omega[NUM_WHEELS], const float dt) {
-    const vec3_t w_L = omega_to_wheel_frame(*q, w_B);
-    wheel_speeds(w_L, params, omega);
-    quat_update(q, w_L, dt);
+void motor_step(quat_t *q, vec3_t *w_cntrl, const vec3_t w_B, const params_t *params, float omega[NUM_WHEELS], const float dt) {
+    const vec3_t w_des = omega_to_wheel_frame(*q, w_B);
+    *w_cntrl = limit_omega_change(*w_cntrl, w_des, params->w_acc_max, dt);
+    wheel_speeds(*w_cntrl, params, omega);
+    quat_update(q, *w_cntrl, dt);
 }
 
 // Dohvaca parametre i petlju te simulira kretanje i brzine motora.
@@ -364,6 +382,7 @@ int main(void) {
     int next_n = 0;
 
     quat_t q = {.w = 1.0f, .x = 0.0f, .y = 0.0f, .z = 0.0f};
+    vec3_t w_cntrl = {0};
     float omega[NUM_WHEELS];
     float theta = 0.0f, s = 0.0f;
     vec3_t u = {0};
@@ -391,12 +410,19 @@ int main(void) {
         // Brzina se izvodi iz pomaka izmedu uzastopnih uzoraka slerp putanje.
         float sample_angle;
         vec3_t sample_axis;
-        vec3_t w_B = {0};
+        vec3_t w_B = {0 };
         if (calculate_arc(g_ref, g_ref_next, &sample_angle, &sample_axis) == 0) {
             w_B = feedforward_omega(sample_axis, sample_angle / DT);
         }
 
-        motor_step(&q, w_B, &params, omega, DT);
+        // Povratna veza
+        const vec3_t g_est = gravity_in_B(q);
+        const vec3_t w_fb = feedback_omega(g_ref, g_est, KP);
+        w_B.x += w_fb.x;
+        w_B.y += w_fb.y;
+        w_B.z += w_fb.z;
+
+        motor_step(&q, &w_cntrl, w_B, &params, omega, DT);
 
         s = s_next;
 

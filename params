@@ -6,5 +6,6 @@ s_sum 12.6
 g_cilj_min 0.01
 g_cilj_max 0.1
 r_kugla 0.100
-r_kotac 0.029
+r_kotac 0.025
 alpha_kotac 0.78539816
+w_acc_max 2

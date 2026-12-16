@@ -6,12 +6,16 @@ venv/
 
 # C / CMake
 build/
+build-review/
 cmake-build-*/
 *.o
 *.exe
 Naredbe_motora
 CMakeCache.txt
 CMakeFiles/
+
+# Archives
+*.zip
 
 # Frontend
 node_modules/

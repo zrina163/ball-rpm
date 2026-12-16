@@ -1,12 +1,11 @@
 import math
 import json
 from textwrap import indent
-from pathlib import Path
 
 """ Ucitavanje parametara potrebnih za racunanje """
 
-PARAMS_FILE = Path(__file__).resolve().parent / "params"
-REQUIRED_PARAMS = ["g", "r_kut", "n_max", "s_sum", "g_cilj_min", "g_cilj_max", "r_kugla", "r_kotac", "alpha_kotac"]
+PARAMS_FILE = "params"
+REQUIRED_PARAMS = ["g", "r_kut", "n_max", "s_sum", "g_cilj_min", "g_cilj_max", "r_kugla", "r_kotac", "alpha_kotac", "w_acc_max"]
 
 def load_params(path : str = PARAMS_FILE):
     """ Ucitaj parametre iz datoteke, ocekivani redak u datoteci je 'ime_parametra vrijednost_parametra' """
@@ -45,6 +44,11 @@ g_cilj_max = _params["g_cilj_max"]
 r_kugla = _params["r_kugla"]
 r_kotac = _params["r_kotac"]
 alpha_kotac = _params["alpha_kotac"]
+w_acc_max = _params["w_acc_max"]
+
+
+if w_acc_max <= 0.0:
+    raise ValueError("[!] Najveca kutna akceleracija w_acc_max mora biti veca od 0")
 
 """ --------------------------- """
 
@@ -108,7 +112,8 @@ def create_params_message(g_cilj : float):
         "t_estimate_s" : time_estimate,
         "r_ball" : r_kugla,
         "r_wheel" : r_kotac,
-        "alpha_wheel" : alpha_kotac
+        "alpha_wheel" : alpha_kotac,
+        "w_acc_max" : w_acc_max
     }
 
 """ -------------------------- """
