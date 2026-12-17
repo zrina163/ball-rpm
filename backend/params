@@ -8,3 +8,4 @@ g_cilj_max 0.1
 r_kugla 0.100
 r_kotac 0.029
 alpha_kotac 0.78539816
+w_acc_max 2.0

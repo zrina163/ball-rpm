@@ -13,10 +13,14 @@ typedef struct {
     float x, y, z;
 } vec3_t;
 
+
 typedef struct {
-    float g_cilj, n_c, omega_c, centrifugal_g, t_estimate_s;
+    float g_cilj, n_c, omega_c;
+    float centrifugal_g, t_estimate_s;
     float r_ball, r_wheel, alpha_wheel;
+    float w_acc_max;
 } params_t;
+
 
 int request_params(float g_cilj, params_t *out);
 

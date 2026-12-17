@@ -24,10 +24,14 @@ typedef struct {
     float x, y, z;
 } vec3_t;
 
+
 typedef struct {
-    float g_cilj, n_c, omega_c, centrifugal_g, t_estimate_s;
+    float g_cilj, n_c, omega_c;
+    float centrifugal_g, t_estimate_s;
     float r_ball, r_wheel, alpha_wheel;
+    float w_acc_max;
 } params_t;
+
 
 // Prima jednu poruku do znaka novog retka.
 static int recv_line(const int sock, char *buf, const int max_len) {
@@ -224,6 +228,24 @@ int request_params(const float g_cilj, params_t *out) {
             break;
         }
         out->alpha_wheel = (float)alpha_wheel->valuedouble;
+
+
+const cJSON *w_acc_max =
+    cJSON_GetObjectItemCaseSensitive(root, "w_acc_max");
+
+if (!cJSON_IsNumber(w_acc_max)) {
+    fprintf(stderr, "[!] Nedostaje w_acc_max\n");
+    break;
+}
+
+out->w_acc_max = (float)w_acc_max->valuedouble;
+
+if (!isfinite(out->w_acc_max) ||
+    out->w_acc_max <= 0.0f) {
+    fprintf(stderr, "[!] Neispravan w_acc_max\n");
+    break;
+}
+
 
         ret = 0;
     } while (0);

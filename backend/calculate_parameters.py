@@ -6,7 +6,18 @@ from pathlib import Path
 """ Ucitavanje parametara potrebnih za racunanje """
 
 PARAMS_FILE = Path(__file__).resolve().parent / "params"
-REQUIRED_PARAMS = ["g", "r_kut", "n_max", "s_sum", "g_cilj_min", "g_cilj_max", "r_kugla", "r_kotac", "alpha_kotac"]
+REQUIRED_PARAMS = [
+    "g",
+    "r_kut",
+    "n_max",
+    "s_sum",
+    "g_cilj_min",
+    "g_cilj_max",
+    "r_kugla",
+    "r_kotac",
+    "alpha_kotac",
+    "w_acc_max"
+]
 
 def load_params(path : str = PARAMS_FILE):
     """ Ucitaj parametre iz datoteke, ocekivani redak u datoteci je 'ime_parametra vrijednost_parametra' """
@@ -46,6 +57,15 @@ r_kugla = _params["r_kugla"]
 r_kotac = _params["r_kotac"]
 alpha_kotac = _params["alpha_kotac"]
 
+
+w_acc_max = _params["w_acc_max"]
+
+if not math.isfinite(w_acc_max) or w_acc_max <= 0.0:
+    raise ValueError(
+        "w_acc_max mora biti pozitivan konacan broj"
+    )
+
+
 """ --------------------------- """
 
 
@@ -62,11 +82,12 @@ def compute_n_lim(g_cilj : float):
     """
     return 30.0 / math.pi * math.sqrt(3.0 * g_cilj * g / (2.0 * r_kut))
 
-def compute_n_c(g_cilj : float):
-    """ Racuna radnu brzinu vrtnje kugle [okr/min]
-        n_c = min(n_max, n_lim / sqrt(3)
-    """
-    return min(n_max, compute_n_lim(g_cilj / math.sqrt(3.0)))
+
+def compute_n_c(g_cilj: float):
+    return min(
+        n_max,
+        compute_n_lim(g_cilj) / math.sqrt(3.0)
+    )
 
 def compute_omega_c(g_cilj : float):
     """ Prebacuje n_c u omega_c """
@@ -90,7 +111,8 @@ def compute_time_estimate(g_cilj : float):
 
 """ Javni API skripte """
 
-def create_params_message(g_cilj : float):
+
+def create_params_message(g_cilj: float):
     """ Iz g_cilj napravi json poruku s brzinom vrtnje i procjenom vremena """
     validate_g_cilj(g_cilj)
 
@@ -100,16 +122,19 @@ def create_params_message(g_cilj : float):
     time_estimate = round(compute_time_estimate(g_cilj), 5)
 
     return {
-        "type" : "params",
-        "g_cilj" : g_cilj,
-        "n_c" : n_c,
-        "omega_c" : omega_c,
-        "centrifugal_g" : residual_centrifugal,
-        "t_estimate_s" : time_estimate,
-        "r_ball" : r_kugla,
-        "r_wheel" : r_kotac,
-        "alpha_wheel" : alpha_kotac
+        "type": "params",
+        "g_cilj": g_cilj,
+        "n_c": n_c,
+        "omega_c": omega_c,
+        "centrifugal_g": residual_centrifugal,
+        "t_estimate_s": time_estimate,
+        "r_ball": r_kugla,
+        "r_wheel": r_kotac,
+        "alpha_wheel": alpha_kotac,
+        "w_acc_max": w_acc_max
     }
+
+
 
 """ -------------------------- """
 
