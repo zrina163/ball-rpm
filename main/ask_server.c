@@ -1,8 +1,7 @@
 #include <arpa/inet.h>
-#include <cjson/cJSON.h>
+#include "cJSON.h"
 #include <math.h>
 #include <netinet/in.h>
-#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,24 +9,15 @@
 #include <unistd.h>
 #include <sys/time.h>
 
-#define SERVER_IP "127.0.0.1"
+#include "ask_server.h"
+
+// IP adresa racunala na kojem radi server (u lokalnoj mrezi), ne 127.0.0.1.
+#define SERVER_IP "172.20.10.2"
 #define SERVER_PORT 5000
 #define MAX_M 1000
 #define TIMEOUT_SEC 5
 #define BYTES_PER_POINT 120
 #define PARAMS_RX_BUFFER 4096
-#define TOLERANCE 1e-5f
-#define DEFAULT_M 32
-#define DEFAULT_G_CILJ 0.05f
-
-typedef struct {
-    float x, y, z;
-} vec3_t;
-
-typedef struct {
-    float g_cilj, n_c, omega_c, centrifugal_g, t_estimate_s;
-    float r_ball, r_wheel, alpha_wheel, w_acc_max;
-} params_t;
 
 // Prima jednu poruku do znaka novog retka.
 static int recv_line(const int sock, char *buf, const int max_len) {

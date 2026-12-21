@@ -2,6 +2,8 @@
 // Created by max5575 on 11/26/26.
 //
 
+#pragma once
+
 #ifndef ASK_SERVER_FOR_LOOP_H
 #define ASK_SERVER_FOR_LOOP_H
 

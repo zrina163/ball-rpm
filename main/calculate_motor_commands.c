@@ -1,18 +1,23 @@
-//
-// Created by max5575 on 11/26/26.
-//
-
 #include <stdlib.h>
 #include <stdio.h>
-#include <unistd.h>
 #include <math.h>
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include "wifi.h"
 #include "ask_server.h"
 #include "calculate_motor_commands.h"
+#include "bluetooth.h"
+#include "imu.h"
+#include "motors.h"
 
 #define DT 0.02f
 #define NUM_WHEELS 3
 #define KP 0.5f
+#define K_IMU 0.1f
+#define STEPS_PER_REV 200
+#define MICROSTEP 16
 
 
 typedef struct {
@@ -127,9 +132,7 @@ quat_t quat_product(const quat_t p, const quat_t q) {
 // Rotira 3D vektor kvaternionom.
 vec3_t quat_to_vec3(const quat_t q, const vec3_t v) {
     float R[3][3];
-
     quat_to_matrix(q, R);
-
     return apply_rotation_matrix_to_vec3(R, v);
 }
 
@@ -150,6 +153,23 @@ void quat_update(quat_t *q, const vec3_t w_L, const float dt) {
     quat_normalize(q);
 }
 
+// Iz orijentacije racuna smjer gravitacije u koordinatama kugle.
+vec3_t gravity_in_B(const quat_t q) {
+    return (vec3_t) {
+        -2.0f * (q.x * q.z - q.w * q.y),
+        -2.0f * (q.y * q.z + q.w * q.x),
+        -1.0f + 2.0f * (q.x * q.x + q.y * q.y)
+    };
+}
+
+// Ispravlja nagib modelirane orijentacije prema izmjerenoj
+static void quat_correct(quat_t *q, const vec3_t g_meas) {
+    const vec3_t e = vector_product(g_meas, gravity_in_B(*q));
+    const quat_t dq = quat_from_rotvec((vec3_t){K_IMU * e.x, K_IMU * e.y, K_IMU * e.z});
+    *q = quat_product(*q, dq); // mnozenje zdesna = rotacija u sustavu kugle
+    quat_normalize(q);
+}
+
 // Regulacija promjene kutne brzine, ne smije biti prevelika po parametru w_acc_max.
 vec3_t limit_omega_change(const vec3_t w_prev, const vec3_t w_des, const float acc_max, const float dt) {
     const vec3_t d = {w_des.x - w_prev.x, w_des.y - w_prev.y, w_des.z - w_prev.z};
@@ -158,15 +178,6 @@ vec3_t limit_omega_change(const vec3_t w_prev, const vec3_t w_des, const float a
     if (len <= max_step) return w_des;
     const float k = max_step / len;
     return (vec3_t){.x = w_prev.x + d.x * k, .y = w_prev.y + d.y * k, .z = w_prev.z + d.z * k};
-}
-
-// Iz orijentacije racuna smjer gravitacije u koordinatama kugle.
-vec3_t gravity_in_B(const quat_t q) {
-    return (vec3_t) {
-    -2.0f * (q.x * q.z - q.w * q.y),
-        -2.0f * (q.y * q.z + q.w * q.x),
-        -1.0f + 2.0f * (q.x * q.x + q.y * q.y)
-    };
 }
 
 // Interpolira izmedu dviju jedinicnih tocaka po velikom krugu.
@@ -180,7 +191,6 @@ static vec3_t slerp(const vec3_t point_a, const vec3_t point_b, const float thet
         return point_a;
     }
 
-    // Matematika sferne interpolacije
     // Sferni linearni omjeri odrzavaju interpolaciju na sferi.
     const float wa = sinf(theta - s) / sin;
     const float wb = sinf(s) / sin;
@@ -202,172 +212,34 @@ static vec3_t slerp(const vec3_t point_a, const vec3_t point_b, const float thet
 }
 
 // Racuna brzine kotaca i pomice orijentaciju za jedan korak.
-void motor_step(quat_t *q, vec3_t *w_cntrl, const vec3_t w_B, const params_t *params, float omega[NUM_WHEELS], const float dt) {
+void motor_speed_rads(quat_t *q, vec3_t *w_cntrl, const vec3_t w_B, const params_t *params, float omega[NUM_WHEELS], const float dt) {
     const vec3_t w_des = omega_to_wheel_frame(*q, w_B);
     *w_cntrl = limit_omega_change(*w_cntrl, w_des, params->w_acc_max, dt);
     wheel_speeds(*w_cntrl, params, omega);
     quat_update(q, *w_cntrl, dt);
 }
 
-// Dohvaca parametre i petlju te simulira kretanje i brzine motora.
-int main(void) {
-    // const float p0[3] = {0.0f, 0.0f, -1.0f};
-    // vec3_t *loop = NULL;
-    // request_loop(p0, DEFAULT_M, &loop);
-    // vec3_t point_a = {.x = 0.0f, .y = 0.0f, .z = 1.0f};
-    // vec3_t point_b = {.x = 0.0f, .y = 1.0f, .z = 0.0f};
-    // float theta;
-    // vec3_t u = {0};
-    //
-    // params_t params = {0};
-    // request_params(DEFAULT_G_CILJ, &params);
-    //
-    // const vec3_t starting_position = {.x = 0.0f, .y = 0.0f, .z = 1.0f};
-    // printf("starting_position = (%.3f, %.3f, %.3f)\n", starting_position.x, starting_position.y, starting_position.z);
-    //
-    // if (calculate_arc(point_a, point_b, &theta, &u) == 0) {
-    //     printf("luk 0: theta = %.2f deg, u = (%.3f, %.3f, %.3f), trajanje = %.2f s\n",
-    //        theta * 180.0f / 3.14159265f, u.x, u.y, u.z, theta / params.omega_c);
-    // }
-    //
-    // const vec3_t w_B = feedforward_omega(u, params.omega_c);
-    // printf("\nFeedforward omega_B = (%.3f, %.3f, %.3f) rad/s\n",
-    //     w_B.x, w_B.y, w_B.z
-    // );
-    // const float arc = theta / params.omega_c;
-    // printf("omega_B = (%.3f, %.3f, %.3f) rad/s, trajanje %.3f s = %.1f taktova\n",
-    //        w_B.x, w_B.y, w_B.z, arc, arc / DT);
+// Prebacuje iz rpma u naredbu za driver motora
+float rads_to_step(float rads) {
+    return (rads / (2.0f * (float)M_PI)) * STEPS_PER_REV * MICROSTEP;
+}
 
-    // const quat_t q = {.w = 1, .x = 0, .y = 0 , .z = 0};
-    // const vec3_t w_L = omega_to_wheel_frame(q, w_B);
-    // printf("omega_L = (%.3f, %.3f, %.3f) rad/s\n", w_L.x, w_L.y, w_L.z);
+// Ulazna tocka na ESP32 (umjesto main), mora biti app_main.
+void app_main(void) {
+    motors_init(); // Inicijalizacija motora
 
-    // float omega[NUM_WHEELS];
-    // wheel_speeds(w_L, &params, omega);
-    // const float conv = 60.0f / (2.0f * (float)M_PI);
-    // printf("motori = (%.2f, %.2f, %.2f) okr/min, zbroj = %.6f\n",
-    //     omega[0] * conv, omega[1] * conv, omega[2] * conv, (omega[0] + omega[1] + omega[2]) * conv);
+    while (!wifi_connect()) {
+        printf("[!] Pokusaj spajanja na wifi nije uspio -> pokusavam ponovo...\n");
+        vTaskDelay(pdMS_TO_TICKS(3000)); // kratka pauza prije novog pokusaja
+    }
 
-    // quat_t q = {.w = 1.0f, .x = 0.0f, .y = 0.0f, .z = 0.0f};
-    // float omega[NUM_WHEELS];
-    // float s = 0.0f;
-    // int k = 0;
-    //
-    // while (s < theta - TOLERANCE) {
-    //     const float remaining_angle = theta - s;
-    //     const float remaining_time = remaining_angle / params.omega_c;
-    //     const float dt_step = fminf(DT, remaining_time);
-    //
-    //     s += params.omega_c * dt_step;
-    //     if (s > theta) {
-    //         s = theta;
-    //     }
-    //
-    //     const vec3_t g_ref = slerp(point_a, point_b, theta, s);
-    //
-    //     const vec3_t w_L = omega_to_wheel_frame(q, w_B);
-    //
-    //     motor_step(&q, w_B, &params, omega, dt_step);
-    //
-    //     const vec3_t g_actual = quat_to_vec3(q, point_a);
-    //
-    //     printf("\n======= KORAK %d =======\n", ++k);
-    //
-    //     printf("Vrijeme: %.3f s\n", (float)k * DT);
-    //
-    //     printf("Prijedeni kut s: %.4f rad = %.2f deg\n",
-    //            s,
-    //            s * 180.0f / (float)M_PI);
-    //
-    //     printf(
-    //         "Referentna tocka g_ref: (%.4f, %.4f, %.4f)\n",
-    //         g_ref.x,
-    //         g_ref.y,
-    //         g_ref.z
-    //     );
-    //
-    //     printf(
-    //         "Stvarna tocka g_actual: (%.4f, %.4f, %.4f)\n",
-    //         g_actual.x,
-    //         g_actual.y,
-    //         g_actual.z
-    //     );
-    //
-    //     printf(
-    //         "w_L: (%.4f, %.4f, %.4f) rad/s\n",
-    //         w_L.x,
-    //         w_L.y,
-    //         w_L.z
-    //     );
-    //
-    //     printf("Kvaternion q:\n");
-    //     printf("  w = %.6f\n", q.w);
-    //     printf("  x = %.6f\n", q.x);
-    //     printf("  y = %.6f\n", q.y);
-    //     printf("  z = %.6f\n", q.z);
-    //
-    //     printf("Brzine motora:\n");
-    //
-    //     for (int i = 0; i < NUM_WHEELS; i++) {
-    //         printf(
-    //             "  Motor %d: %.4f rad/s = %.2f okr/min\n",
-    //             i + 1,
-    //             omega[i],
-    //             omega[i] * 60.0f / (2.0f * (float)M_PI)
-    //         );
-    //     }
-    //
-    //     printf(
-    //         "Zavrsna pozicija: (%.4f, %.4f, %.4f)\n",
-    //         g_actual.x,
-    //         g_actual.y,
-    //         g_actual.z
-    //     );
-    // }
-    //
-    // printf("\n[+] Putanja zavrsena.\n");
-    //
-    // return EXIT_SUCCESS;
-    // while (1) {
-    //     //     const float g_cilj = 0.05;
-    //     params_t params = {0};
-    //     const int res = request_params(g_cilj, &params);
-    //     if (res == 0) {
-    //         printf("[+] Primljeni parametri\n");
-    //         printf(
-    //          "\t[?] g_cilj : %.2f\n"
-    //                "\t[?] n_c : %.2f\n"
-    //                "\t[?] omega_c : %.2f\n"
-    //                "\t[?] centrifugal_g : %.2f\n"
-    //                "\t[?] t_estimate : %.2f\n",
-    //                params.g_cilj, params.n_c, params.omega_c, params.centrifugal_g, params.t_estimate_s);
-    //     } else {
-    //         fprintf(stderr, "[!] Dohvat parametara nije uspio\n");
-    //     }
-    //
-    //     const float p0[3] = {0.0f, 0.0f, -1.0f};
-    //     vec3_t *loop = NULL;
-    //
-    //     const int n = request_loop(p0, DEFAULT_M, &loop);
-    //     if (n > 0 && loop != NULL) {
-    //         const int m = (n - 1) / 2;
-    //         printf("[+] Primljeno %d tocaka (m = %d)\n", n, m);
-    //         for (int i = 0; i < n; i++) {
-    //             printf("\t[?] %3d: %8.5f %8.5f %8.5f\n",
-    //                 i, loop[i].x, loop[i].y, loop[i].z);
-    //         }
-    //         printf("[?] Validacija : %s\n", check_loop(loop, n) ? "OK" : "FAIL");
-    //         free(loop);
-    //     } else {
-    //         fprintf(stderr, "[!] Dohvat petlje nije uspio\n");
-    //     }
-    //
+    imu_start();
 
-    //
-    //     sleep(5);
-    // }
     params_t params = {0};
-    request_params(DEFAULT_G_CILJ, &params);
+    if (request_params(DEFAULT_G_CILJ, &params) != 0) {
+        printf("[!] Dohvat parametara nije uspio\n");
+        return;
+    }
 
     // Trajanje simulacije i ciljne parametre daje server.
     const float t_total = params.t_estimate_s;
@@ -380,6 +252,11 @@ int main(void) {
     vec3_t *next_loop = NULL;
     int n = request_loop(p0, DEFAULT_M, &loop);
     int next_n = 0;
+
+    if (n < 2 || loop == NULL) {
+        printf("[!] Dohvat petlje nije uspio\n");
+        return;
+    }
 
     quat_t q = {.w = 1.0f, .x = 0.0f, .y = 0.0f, .z = 0.0f};
     vec3_t w_cntrl = {0};
@@ -396,11 +273,16 @@ int main(void) {
 
     calculate_arc(loop[0], loop[1], &theta, &u);
 
+    const TickType_t period = pdMS_TO_TICKS((int) (DT * 1000));
+    TickType_t last_wake = xTaskGetTickCount();
+
     while ((float)tick * DT < t_total) {
         // Zatrazi iducu petlju prije nego sto se trenutna zavrsi.
         if (i >= n - 2 && next_loop == NULL) {
             const float p_end[3] = { loop[n - 1].x, loop[n - 1].y, loop[n - 1].z };
             next_n = request_loop(p_end, DEFAULT_M, &next_loop);
+            // Mrezni zahtjev traje; ne nadoknaduj propustene taktove.
+            last_wake = xTaskGetTickCount();
         }
 
         const vec3_t g_ref = slerp(loop[i], loop[i + 1], theta, s);
@@ -410,26 +292,33 @@ int main(void) {
         // Brzina se izvodi iz pomaka izmedu uzastopnih uzoraka slerp putanje.
         float sample_angle;
         vec3_t sample_axis;
-        vec3_t w_B = {0 };
+        vec3_t w_B = {0};
         if (calculate_arc(g_ref, g_ref_next, &sample_angle, &sample_axis) == 0) {
             w_B = feedforward_omega(sample_axis, sample_angle / DT);
         }
 
         // Povratna veza
-        const vec3_t g_est = gravity_in_B(q);
+        const vec3_t g_est = imu_get_gravity();
+        quat_correct(&q, g_est);
         const vec3_t w_fb = feedback_omega(g_ref, g_est, KP);
         w_B.x += w_fb.x;
         w_B.y += w_fb.y;
         w_B.z += w_fb.z;
 
-        motor_step(&q, &w_cntrl, w_B, &params, omega, DT);
+        motor_speed_rads(&q, &w_cntrl, w_B, &params, omega, DT);
+        
+        // Brzine motora u mikrostepovima po sekundi, predznak kao smjer, hardver rjesava
+        float steps_per_sec[NUM_WHEELS];
+        for (int j = 0; j < NUM_WHEELS; j++) {
+            steps_per_sec[j] = rads_to_step(omega[j]);
+        }
+        motors_set(steps_per_sec);
 
         s = s_next;
 
-        const vec3_t g_B = gravity_in_B(q);
-        g_sum.x += g_B.x;
-        g_sum.y += g_B.y;
-        g_sum.z += g_B.z;
+        g_sum.x += g_est.x;
+        g_sum.y += g_est.y;
+        g_sum.z += g_est.z;
         g_count++;
 
         // Racuna tekuci prosjek gravitacijskog vektora za pracenje cilja.
@@ -440,14 +329,18 @@ int main(void) {
         };
         g_avg = modulo(g_mean);
 
-        printf("[%6.2f s] seg %2d/%2d | ref: (%+.3f, %+.3f, %+.3f) | g_avg: %.4f | motori: %6.2f, %6.2f, %6.2f rpm\n",
+        printf("[%6.2f s] seg %2d/%2d | ref: (%+.3f, %+.3f, %+.3f) | est: (%+.3f, %+.3f, %+.3f) | g_avg: %.4f | motori: %+.0f, %+.0f, %+.0f Hz\n",
                (float)tick * DT,
                i + 1, n - 1,
                g_ref.x, g_ref.y, g_ref.z,
+               g_est.x, g_est.y, g_est.z,
                g_avg + params.centrifugal_g,
-               omega[0] * 60.0f / (2.0f * (float)M_PI),
-               omega[1] * 60.0f / (2.0f * (float)M_PI),
-               omega[2] * 60.0f / (2.0f * (float)M_PI));
+               steps_per_sec[0],
+               steps_per_sec[1],
+               steps_per_sec[2]);
+
+        // omega[i] treba pomnoziti s 60.0f / (2.0f * (float)M_PI)) za rpmove
+        // stepove treba pretvoriti u impulse!!!!!!!!!!!!!!!!!
 
         // Na kraju luka prelazi na sljedeci segment, odnosno novu petlju.
         if (s >= theta - TOLERANCE) {
@@ -465,14 +358,21 @@ int main(void) {
                 n = next_n;
                 next_loop = NULL;
                 i = 0;
+
+                if (n < 2 || loop == NULL) {
+                    printf("[!] Dohvat iduce petlje nije uspio\n");
+                    break;
+                }
             }
 
             calculate_arc(loop[i], loop[i + 1], &theta, &u);
         }
 
         tick++;
-        usleep((useconds_t)(DT * 1000000));
+        vTaskDelayUntil(&last_wake, period);
     }
+
+    motors_stop();
 
     printf("============================================================\n");
     printf("[+] Gotovo nakon %.2f s | Konacni g_avg = %.4f | g_cilj = %.4f\n",
@@ -480,6 +380,30 @@ int main(void) {
 
     free(loop);
     free(next_loop);
-
-    return EXIT_SUCCESS;
 }
+
+
+// // PRIVREMENI TEST IMU-a
+// void app_main(void) {
+//     // Wi-Fi ostaje jer on inicijalizira NVS, koji treba i Bluetoothu.
+//     while (!wifi_connect()) {
+//         printf("[!] Pokusaj spajanja na wifi nije uspio -> pokusavam ponovo...\n");
+//         vTaskDelay(pdMS_TO_TICKS(3000));
+//     }
+
+//     imu_start();
+//     printf("[+] Test IMU-a, nagibaj senzor\n");
+
+//     quat_t q = {.w = 1.0f, .x = 0.0f, .y = 0.0f, .z = 0.0f};
+
+//     while (1) {
+//         const vec3_t g = imu_get_gravity();
+//         quat_correct(&q, g);
+//         const vec3_t m = gravity_in_B(q);
+
+//         printf("imu: %+.2f %+.2f %+.2f | model: %+.2f %+.2f %+.2f\n",
+//                g.x, g.y, g.z, m.x, m.y, m.z);
+
+//         vTaskDelay(pdMS_TO_TICKS(100));
+//     }
+// }
