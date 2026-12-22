@@ -247,10 +247,12 @@ void app_main(void) {
            t_total, params.g_cilj);
     printf("============================================================\n");
 
-    const float p0[3] = {0.0f, 0.0f, -1.0f};
+    const vec3_t p0 = imu_get_gravity();
+    printf("[+] Pocetni p0: %.3f %.3f %.3f\n", p0.x, p0.y, p0.z);
+    const float p0_list[3] = {p0.x, p0.y, p0.z};
     vec3_t *loop = NULL;
     vec3_t *next_loop = NULL;
-    int n = request_loop(p0, DEFAULT_M, &loop);
+    int n = request_loop(p0_list, DEFAULT_M, &loop);
     int next_n = 0;
 
     if (n < 2 || loop == NULL) {
