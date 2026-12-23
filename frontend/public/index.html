@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="hr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RPM · Mjerenja</title>
+    <link rel="stylesheet" href="./style.css">
+    <!-- Three.js i njegovi dodaci su lokalni. Preglednik sam učitava module. -->
+    <script type="importmap">
+        {"imports": {"three": "./vendor/three/three.module.js"}}
+    </script>
+    <script type="module" src="./js/main.js"></script>
+</head>
+<body>
+    <header>
+        <div class="shell">
+            <strong class="logo">
+                <svg width="35" height="35" viewBox="0 0 40 40">
+                    <g fill="none" stroke="#11765f" stroke-width="2.3" transform="rotate(-32 20 20)">
+                        <circle cx="20" cy="20" r="15"></circle>
+                        <ellipse cx="20" cy="20" rx="7" ry="15"></ellipse>
+                        <ellipse cx="20" cy="20" rx="18" ry="6"></ellipse>
+                    </g>
+                </svg>RPM</strong>
+            <nav>
+                <button data-page="new" class="current">Novo mjerenje</button>
+                <button data-page="settings">Postavke uređaja</button>
+                <button data-page="past">Prethodna mjerenja</button>
+            </nav>
+        </div>
+    </header>
+    <main>
+        <div id="msg" role="status">Učitavanje…</div>
+        
+        <!-- Obrazac i prikaz -->
+        <section id="new">
+            <div class="row heading">
+                <h1>Postavke eksperimenta</h1>
+                <button class="source" id="source">Simulacija</button>
+            </div>
+            <div id="layout">
+                <form class="panel" id="experiment">
+                    <label>Ime eksperimenta<input id="name" maxlength="100" placeholder="Npr. Pokus 01">
+                    </label>
+                    <div id="setup">
+                        <label>Ciljana gravitacija (g<sub>cilj</sub>)<span class="unit">
+                                <input id="goal" value="0,050" inputmode="decimal" required>
+                                <span>g</span>
+                            </span>
+                        </label>
+                        <small>Raspon od 0,010 do 0,100 g</small>
+                    </div>
+                    <label class="grow">Bilješka<textarea id="note" maxlength="4000" placeholder="Dodaj opažanja ili uvjete pokusa…"></textarea>
+                    </label>
+                    <small id="warning" hidden>Ovdje pokrećeš i zaustavljaš samo snimanje podataka. Motori se zaustavljaju zasebno. Otvaranje USB porta može resetirati pločicu i pokrenuti pogon.</small>
+                    <small id="deviceInfo" hidden></small>
+                    <div id="error" role="alert"></div>
+                    <div class="actions">
+                        <button disabled id="start" type="submit">Pokreni</button>
+                        <button id="end" type="button" disabled>Zaustavi</button>
+                    </div>
+                </form>
+                <article class="panel visual">
+                    <div id="stage">
+                        <canvas></canvas>
+                        <div class="overlay">
+                            <span id="status">Spremno</span>
+                            <span id="clock">00:00.0</span>
+                        </div>
+                        <button id="home" title="Početni pogled" aria-label="Početni pogled">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"></path>
+                            </svg>
+                        </button>
+                        <span id="hint"></span>
+                    </div>
+                    <div class="row stat">
+                        <span id="timeLabel">Procijenjeno vrijeme do cilja</span>
+                        <output id="duration"></output>
+                    </div>
+                    <div class="row stat">
+                        <span id="resLabel">Procjena rezidualne akceleracije</span>
+                        <output id="residual"></output>
+                    </div>
+                </article>
+            </div>
+            <details>
+                <summary>Detalji mjerenja</summary>
+                <div class="inline">
+                    <div id="playback">
+                        <select id="rate" aria-label="Brzina reprodukcije">
+                            <option value=".5">0,5×</option>
+                            <option selected value="1">1×</option>
+                            <option value="2">2×</option>
+                            <option value="5">5×</option>
+                            <option value="10">10×</option>
+                        </select>
+                    </div>
+                    <label>
+                        <input id="trail" type="checkbox" checked> Trag (−g)</label>
+                    <button id="save">Preuzmi CSV</button>
+                    <span id="speed"></span>
+                </div>
+                <div class="grid">
+                    <div>
+                        <div class="row">
+                            <h2>Smjer gravitacije</h2>
+                            <small id="segment"></small>
+                        </div>
+                        <div id="values">
+                            <div>
+                                <small>X</small>
+                                <b id="v0">—</b>
+                            </div>
+                            <div>
+                                <small>Y</small>
+                                <b id="v1">—</b>
+                            </div>
+                            <div>
+                                <small>Z</small>
+                                <b id="v2">—</b>
+                            </div>
+                        </div>
+                        <div id="drive">
+                            <h2>Naredbe motorima</h2>
+                            <div id="bars">
+                                <div class="motor">M1<i>
+                                        <em></em>
+                                    </i>
+                                    <b id="m1">—</b>
+                                </div>
+                                <div class="motor">M2<i>
+                                        <em></em>
+                                    </i>
+                                    <b id="m2">—</b>
+                                </div>
+                                <div class="motor">M3<i>
+                                        <em></em>
+                                    </i>
+                                    <b id="m3">—</b>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="angles">
+                            <p id="angle"></p>
+                        </div>
+                        <div class="row">
+                            <span id="detail"></span>
+                            <output id="err"></output>
+                        </div>
+                        <p id="reference"></p>
+                    </div>
+                    <div>
+                        <div class="row">
+                            <h2 id="metric"></h2>
+                            <output id="avg"></output>
+                        </div>
+                        <small id="scale"></small>
+                        <svg id="chart" viewBox="0 0 600 100" preserveAspectRatio="none">
+                            <path id="area" fill="#3065de17"></path>
+                            <path id="limit" stroke="#dc8214" stroke-dasharray="6 4" stroke-width="2"></path>
+                            <polyline id="curve" fill="none" stroke="#245bd5" stroke-width="2.6"></polyline>
+                        </svg>
+                        <p id="help"></p>
+                    </div>
+                </div>
+            </details>
+        </section>
+        
+        <!-- Odabir izvora podataka -->
+        <section id="settings" hidden>
+            <h1 class="heading">Postavke uređaja</h1>
+            <div class="panel">
+                <h2>Izvor podataka</h2>
+                <div id="modes">
+                    <button data-mode="simulation">Simulacija</button>
+                    <button data-mode="csv">IMU · CSV</button>
+                    <button data-mode="imu">IMU · BLE</button>
+                    <button data-mode="usb">ESP32 · USB</button>
+                </div>
+                <small id="locked"></small>
+                <div id="external">
+                    <h2 id="title"></h2>
+                    <p id="desc"></p>
+                    <label class="file" id="choose">Učitaj svoj CSV<input id="file" type="file" accept=".csv" hidden>
+                    </label>
+                    <div id="log"></div>
+                </div>
+                <button class="primary" id="back">Natrag na mjerenje</button>
+            </div>
+        </section>
+        
+        <!-- Lokalna povijest -->
+        <section id="past" hidden>
+            <h1 class="heading">Prethodna mjerenja</h1>
+            <p>Spremljeno u ovom pregledniku. Za trajnu kopiju preuzmi CSV.</p>
+            <div id="records"></div>
+        </section>
+    </main>
+</body>
+</html>

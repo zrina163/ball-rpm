@@ -1,0 +1,509 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    color: #192838;
+    background: #f7f9fb;
+    font: 15px/1.48 'Segoe UI',system-ui,sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Zaglavlje i navigacija */
+header {
+    background: white;
+    border-bottom: 1px solid #e1e6eb;
+}
+
+main, .shell {
+    width: min(1120px,92%);
+    margin: auto;
+}
+
+.shell, nav, .row, .actions, #modes, .inline {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.shell {
+    height: 82px;
+    gap: 7%;
+}
+
+strong.logo {
+    font-size: 30px;
+    letter-spacing: -1.6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+nav {
+    gap: 34px;
+    height: 100%;
+}
+
+button, .file, select {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: white;
+    border: 1px solid #d5dee6;
+    padding: 10px 16px;
+    border-radius: 9px;
+    font-weight: 550;
+}
+
+button:hover, .file:hover {
+    background: #edf3f7;
+}
+
+button:disabled {
+    cursor: default;
+    opacity: .65;
+}
+
+nav button {
+    font-weight: 500;
+    background: none!important;
+    border: none;
+    border-radius: 0;
+    height: 100%;
+    padding: 3px 0 0;
+    border-bottom: 3px solid transparent;
+    color: #596978;
+}
+
+nav .current {
+    border-color: #106a59;
+    color: #106a59;
+    font-weight: 650;
+}
+
+h1 {
+    font-size: 27px;
+    font-weight: 620;
+    letter-spacing: -.8px;
+    margin: 0;
+}
+
+h2 {
+    font-size: 17px;
+    margin: 0;
+    letter-spacing: -.25px;
+}
+
+.row {
+    justify-content: space-between;
+}
+
+.heading {
+    margin: 34px 0 22px;
+}
+
+.source {
+    font-size: 14px;
+    background: #edf2f5;
+    border: none;
+    padding: 8px 14px;
+    color: #425564;
+    border-radius: 24px;
+}
+
+.source:before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #259477;
+    margin-right: 8px;
+}
+
+/* Obrazac i prostor za 3D model */
+#layout {
+    display: grid;
+    grid-template-columns:  .87fr 1.13fr;
+    gap: 24px;
+}
+
+.panel, details {
+    min-width: 0;
+    background: white;
+    border: 1px solid #e0e6ea;
+    border-radius: 16px;
+    padding: 27px;
+    box-shadow: 0 3px 8px #18385604;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 19px;
+}
+
+label {
+    display: block;
+    font-weight: 550;
+    font-size: 15px;
+}
+
+input, textarea {
+    font: inherit;
+    padding: 12px 14px;
+    border: 1px solid #cfd8df;
+    border-radius: 8px;
+    color: inherit;
+    background: #fcfdfe;
+    width: 100%;
+    display: block;
+    margin-top: 7px;
+    outline-color: #138271;
+    font-weight: 400;
+}
+
+input::placeholder, textarea::placeholder {
+    color: #84909a;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 110px;
+    flex: 1;
+}
+
+.grow {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.unit {
+    display: block;
+    position: relative;
+}
+
+.unit span {
+    position: absolute;
+    right: 15px;
+    top: 12px;
+    color: #586b79;
+}
+
+small, #hint {
+    font-size: 13px;
+    font-weight: 400;
+    color: #647686;
+}
+
+small {
+    display: block;
+    margin-top: 5px;
+}
+
+.actions button {
+    flex: 1;
+    height: 49px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+}
+
+.primary, #start {
+    background: #11765f;
+    border: 1px solid #11765f;
+    color: white;
+}
+
+.primary:hover, #start:hover {
+    background: #095d4b;
+}
+
+#end {
+    color: #aa3639;
+    background: #fff0ef;
+    border: 1px solid #f5ccca;
+}
+
+#end:enabled:hover {
+    background: #ffe0dd;
+}
+
+#start:before {
+    content: "";
+    border-left: 11px solid white;
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+}
+
+#end:before {
+    content: "";
+    background: currentColor;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+}
+
+/* Kamera, vrijeme i procjene */
+.visual {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+#stage {
+    min-height: clamp(325px,44vh,470px);
+    position: relative;
+    flex: 1;
+    background: radial-gradient(ellipse at 50% 35%,#fff,#edf3f7);
+    border-radius: 11px;
+    overflow: hidden;
+}
+
+canvas {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    inset: 0;
+}
+
+.overlay, #home, #hint {
+    position: absolute;
+}
+
+.overlay {
+    left: 16px;
+    top: 14px;
+    pointer-events: none;
+    color: #526677;
+    font-size: 13px;
+}
+
+#clock {
+    display: block;
+    font-size: 19px;
+    font-weight: 600;
+    color: #263b4f;
+}
+
+.warn, #msg, #warning, #error {
+    overflow-wrap: anywhere;
+    color: #a44925;
+}
+
+#home {
+    top: 12px;
+    right: 12px;
+    padding: 8px;
+    line-height: 0;
+}
+
+#hint {
+    bottom: 9px;
+    left: 15px;
+}
+
+.stat {
+    padding: 15px 6px 12px;
+}
+
+.stat+.stat {
+    padding: 12px 6px 2px;
+    border-top: 1px solid #e4e9ec;
+}
+
+output {
+    font-weight: 650;
+    font-size: 19px;
+    white-space: nowrap;
+}
+
+/* Detalji mjerenja i graf */
+details {
+    margin: 18px 0 35px;
+    padding: 16px 23px;
+}
+
+summary {
+    cursor: pointer;
+    font-weight: 550;
+    color: #435567;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    margin-top: 20px;
+}
+
+.inline {
+    flex-wrap: wrap;
+    margin-top: 14px;
+}
+
+input[type=checkbox] {
+    display: inline;
+    width: auto;
+    accent-color: #11765f;
+}
+
+#values {
+    display: flex;
+    gap: 25px;
+}
+
+#bars {
+    margin-top: 12px;
+}
+
+.motor {
+    display: grid;
+    grid-template-columns: 32px 1fr 80px;
+    gap: 9px;
+    align-items: center;
+}
+
+.motor b {
+    text-align: right;
+}
+
+i {
+    height: 7px;
+    background: #ebf1f5;
+    position: relative;
+}
+
+em {
+    position: absolute;
+    height: 100%;
+    background: #11765f;
+}
+
+#chart {
+    width: 100%;
+    height: 100px;
+    background: #f7fafb;
+}
+
+#reference, #help, #log, #network, #msg {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+#modes {
+    flex-wrap: wrap;
+    margin: 15px 0;
+}
+
+#modes .on {
+    background: #e2f5ef;
+    border-color: #76b8a7;
+    color: #106555;
+}
+
+#external, #tcp {
+    margin: 20px 0;
+}
+
+.file {
+    display: inline-block;
+}
+
+#records article {
+    margin-bottom: 13px;
+    overflow-wrap: anywhere;
+}
+
+#records p {
+    white-space: pre-wrap;
+}
+
+#records .row {
+    flex-wrap: wrap;
+}
+
+#error:empty, #msg:empty {
+    display: none;
+}
+
+[hidden] {
+    display: none!important;
+}
+
+/* Uski zasloni */
+@media (max-width: 820px) {
+    #layout, .grid {
+        grid-template-columns: 1fr;
+    }
+
+    .shell {
+        height: auto;
+        flex-wrap: wrap;
+        padding-top: 10px;
+    }
+
+    nav {
+        width: 100%;
+        justify-content: space-between;
+        gap: 6px;
+    }
+
+    nav button {
+        padding: 12px 0;
+        font-size: 13px;
+    }
+
+    .heading {
+        margin: 20px 0 15px;
+        flex-wrap: wrap;
+    }
+
+    h1 {
+        font-size: 22px;
+    }
+
+    .panel {
+        padding: 18px;
+    }
+
+    form {
+        gap: 12px;
+    }
+
+    .visual {
+        padding: 10px;
+    }
+
+    .stat {
+        font-size: 14px;
+    }
+
+    output {
+        font-size: 16px;
+    }
+
+    #stage {
+        min-height: 330px;
+    }
+
+    button {
+        padding: 9px 11px;
+    }
+
+    .actions {
+        gap: 8px;
+    }
+
+    .source {
+        font-size: 13px;
+    }
+
+    textarea {
+        min-height: 75px;
+    }
+
+}
